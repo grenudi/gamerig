@@ -1,0 +1,241 @@
+# gamerig — Ryzen 5 3600 / GTX 1080 (GP104, Pascal) / ASUS PRIME A320M-K
+# Sunshine host for Moonlight + Steam with GE-Proton.
+#
+# Managed over SSH only: no monitor, no keyboard attached.
+# Read the WARNING blocks before rebuilding.
+
+{ config, pkgs, ... }:
+
+{
+  imports =
+    [ # Include the results of the hardware scan.
+      ./hardware-configuration.nix
+    ];
+
+  ############################################################################
+  # BOOTLOADER — DO NOT CHANGE THIS REMOTELY
+  #
+  # Your create-profile.sh decided "Desktop — no battery -> bootLoader = grub".
+  # This machine is currently booting via systemd-boot. Switching bootloaders
+  # on a box with no monitor and no keyboard is the one change that can end
+  # your access permanently: if GRUB installs wrong, you cannot see the boot
+  # menu, cannot pick an older generation, and cannot get to a rescue shell.
+  #
+  # Leave this alone until you are physically in front of the machine.
+  ############################################################################
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.systemd-boot.configurationLimit = 20;
+
+  ############################################################################
+  # ALSO FROM THE PROFILE SCRIPT: "Root UUID: NOT DETECTED / Boot UUID: NOT
+  # DETECTED". The hardware-configuration.nix that nixos-generate-config just
+  # wrote does contain the real UUIDs. Before any rebuild, confirm:
+  #     grep -A3 'fileSystems' ./hardware-configuration.nix
+  #     lsblk -f
+  # A profile.nix that overrides these with placeholders = unbootable machine.
+  ############################################################################
+
+  networking.hostName = "gamerig";
+  networking.networkmanager.enable = true;
+
+  time.timeZone = "Europe/Berlin";
+  i18n.defaultLocale = "en_US.UTF-8";
+
+  i18n.extraLocaleSettings = {
+    LC_ADDRESS = "de_DE.UTF-8";
+    LC_IDENTIFICATION = "de_DE.UTF-8";
+    LC_MEASUREMENT = "de_DE.UTF-8";
+    LC_MONETARY = "de_DE.UTF-8";
+    LC_NAME = "de_DE.UTF-8";
+    LC_NUMERIC = "de_DE.UTF-8";
+    LC_PAPER = "de_DE.UTF-8";
+    LC_TELEPHONE = "de_DE.UTF-8";
+    LC_TIME = "de_DE.UTF-8";
+  };
+
+  ############################################################################
+  # NVIDIA — GTX 1080 is Pascal. This block is not optional.
+  #
+  # The 580 branch is the LAST one that supports Maxwell/Pascal/Volta. The 590+
+  # branches refuse the card outright ("NVRM: No NVIDIA GPU found" in dmesg),
+  # which on a headless box means no display, no session, no Sunshine, and no
+  # obvious reason why. Pin it explicitly rather than tracking `stable`.
+  ############################################################################
+  services.xserver.videoDrivers = [ "nvidia" ];
+
+  hardware.nvidia = {
+    package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
+    # Pascal has NO open-kernel-module support. Must stay false.
+    open = false;
+    modesetting.enable = true;
+    nvidiaSettings = true;
+    # Keeps the driver initialised even with no X client attached — helps a
+    # headless box come back cleanly.
+    nvidiaPersistenced = true;
+  };
+
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true; # required by Steam/Proton
+  };
+
+  ############################################################################
+  # DESKTOP — deliberately X11, not Wayland.
+  #
+  # Reasons, specific to this machine:
+  #   * Sunshine's own headless guide is Xorg+NVIDIA and uses the driver's
+  #     ConnectedMonitor/CustomEDID options to fake a display (see STAGE 2).
+  #   * X11 capture needs no CAP_SYS_ADMIN, which sidesteps both the reported
+  #     25.11 capSysAdmin crash and the "prep commands run as root" problem.
+  #   * Pascal + Wayland + Sunshine KMS grab is the fragile combination, and
+  #     fragile is expensive when you can't reach the power button.
+  # Switch to "plasma" later if you want, once you have physical access.
+  ############################################################################
+  services.xserver.enable = true;
+  services.displayManager.sddm.enable = true;
+  services.desktopManager.plasma6.enable = true;
+  services.displayManager.defaultSession = "plasmax11";
+
+  # Sunshine is a *user* systemd unit bound to graphical-session.target, so
+  # something has to be logged in for it to exist at all.
+  services.displayManager.autoLogin = {
+    enable = true;
+    user = "_"; # <-- your real username, three places in this file
+  };
+
+  services.xserver.xkb = {
+    layout = "us";
+    variant = "";
+  };
+
+  services.printing.enable = true;
+
+  services.openssh.enable = true;
+  services.pulseaudio.enable = false;
+  security.rtkit.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+  };
+
+  users.users._ = {
+    isNormalUser = true;
+    description = "_";
+    # "uinput" lets Sunshine create the virtual mouse/keyboard/gamepad that
+    # Moonlight's input events are injected through.
+    extraGroups = [ "networkmanager" "wheel" "uinput" ];
+    packages = with pkgs; [
+      kdePackages.kate
+    ];
+  };
+
+  programs.firefox.enable = true;
+  nixpkgs.config.allowUnfree = true;
+
+  ############################################################################
+  # GAMING
+  ############################################################################
+  programs.steam = {
+    enable = true;
+    # GE-Proton, declaratively. Shows up in Steam under
+    # Properties -> Compatibility -> "GE-Proton…" with no ProtonUp needed.
+    extraCompatPackages = with pkgs; [ proton-ge-bin ];
+    gamescopeSession.enable = true;
+    remotePlay.openFirewall = true;
+    localNetworkGameTransfers.openFirewall = true;
+    protontricks.enable = true;
+  };
+
+  programs.gamescope = {
+    enable = true;
+    capSysNice = true;
+  };
+
+  programs.gamemode.enable = true;
+
+  # Several Proton titles (anything Unreal-ish, plus DX12 games) exhaust the
+  # default mmap count and crash on launch.
+  boot.kernel.sysctl."vm.max_map_count" = 2147483642;
+
+  # Your profile script found no swap. Proton shader compilation and Steam
+  # downloads both like headroom; zram costs nothing and needs no partition.
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
+  ############################################################################
+  # SUNSHINE
+  #
+  # No capSysAdmin: it is only needed for DRM/KMS capture on Wayland, and this
+  # box runs X11. Leaving it off also keeps prep-commands running as your user.
+  ############################################################################
+  services.sunshine = {
+    enable = true;
+    autoStart = true;
+    openFirewall = true;
+    # settings = {
+    #   encoder = "nvenc";           # GP104 = 6th-gen NVENC: H.264 + HEVC, no AV1
+    #   min_log_level = "info";
+    # };
+  };
+
+  # Creates the uinput group and loads the kernel module.
+  # Redundant on 26.05+, still required on 25.11.
+  hardware.uinput.enable = true;
+
+  environment.systemPackages = with pkgs; [
+    vscodium
+    btop
+    htop
+    furmark
+    mangohud
+    protonup-qt
+    tmux          # rebuild inside this, always
+    pciutils
+    lm_sensors
+    nvtopPackages.nvidia
+    # sunshine — omitted on purpose: services.sunshine installs it already.
+  ];
+
+  ############################################################################
+  # STAGE 2 — VIRTUAL DISPLAY. Leave commented until stage 1 is verified.
+  #
+  # With no monitor and no dummy plug the GPU reports zero connected outputs,
+  # so there is nothing to capture and Plasma may not even start. Check first:
+  #
+  #     cat /sys/class/drm/*/status
+  #     ls /sys/class/drm/
+  #
+  # If everything says "disconnected", uncomment below. Note the NVIDIA X
+  # driver uses its own connector names (DFP-0, DFP-1 …), not DP-1/HDMI-A-1,
+  # and not every connector force-enables equally — you may need to try DFP-1.
+  #
+  # You need an EDID blob at /etc/nixos/edid/1920x1080.bin first. Grab one from
+  # the linuxhw/EDID database, or dump one from a monitor you do have:
+  #     cat /sys/class/drm/card1-HDMI-A-1/edid > 1920x1080.bin
+  #
+  # services.xserver.deviceSection = ''
+  #   Option "ConnectedMonitor" "DFP-0"
+  #   Option "CustomEDID" "DFP-0:/etc/nixos/edid/1920x1080.bin"
+  #   Option "ModeValidation" "AllowNonEdidModes"
+  # '';
+  # services.xserver.screenSection = ''
+  #   Option "metamodes" "1920x1080_60 +0+0"
+  # '';
+  #
+  # Then, as your user, kill the two things that will otherwise strand you:
+  # once a virtual display is blanked, the NVIDIA driver drops the CRTC and it
+  # cannot be woken without a reboot — Sunshine just starts answering 503.
+  #
+  #   kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false
+  #   kwriteconfig6 --file powermanagementprofilesrc \
+  #     --group AC --group DPMSControl --key idleTime 0
+  ############################################################################
+
+  system.stateVersion = "25.11"; # Did you read the comment?
+
+}
