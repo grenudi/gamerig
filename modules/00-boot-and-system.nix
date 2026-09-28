@@ -1,8 +1,12 @@
 # Boot, machine identity, locale, and swap. The stuff that's true before any
 # service or desktop session gets involved.
-{ config, pkgs, lib, constants, ... }:
-
 {
+  config,
+  pkgs,
+  lib,
+  constants,
+  ...
+}: {
   ##############################################################################
   # BOOTLOADER — leave alone.
   # This machine boots systemd-boot. An earlier profile script suggested
@@ -40,5 +44,15 @@
   zramSwap = {
     enable = true;
     memoryPercent = constants.zramMemoryPercent;
+  };
+
+  networking.firewall = {
+    enable = true;
+    # This allows both IPv4 and IPv6 ping responses
+    allowPing = true;
+
+    # Open the specific ports for your service here
+    # allowedTCPPorts = [ 80 443 ];
+    # allowedUDPPorts = [ 25565 ];
   };
 }

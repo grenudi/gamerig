@@ -25,13 +25,14 @@
   services.displayManager.defaultSession =
     if constants.localSessionProtocol == "wayland" then "plasma" else "plasmax11";
 
+  
   # Autologin so a graphical session exists without anyone physically at the
   # keyboard. Set enable = false if you'd rather have a login prompt and
   # only use this session while already logged in.
-  services.displayManager.autoLogin = {
-    enable = true;
-    user = constants.username;
-  };
+  # services.displayManager.autoLogin = {
+  #   enable = true;
+  #   user = constants.username;
+  # };
 
   services.xserver.xkb = {
     layout = constants.keyboardLayout;

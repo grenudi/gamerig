@@ -19,6 +19,14 @@
   environment.systemPackages = with pkgs; [
     git
     gh
+
+    keepassxc
+    kdePackages.kdeconnect-kde
+
+    telegram-desktop
+    qtox
+    discord
+
     piper
     vscodium
     btop
@@ -34,4 +42,6 @@
     kdePackages.kconfig # kwriteconfig6 / kreadconfig6
     pulseaudio # pactl, for debugging the audio graph
   ];
+
+  programs.kdeconnect.enable = true;
 }

@@ -7,15 +7,16 @@
 # already run day to day, so it can't drift out of sync with, or depend on,
 # whatever you've clicked "Install" on there.
 #
-# Manual entry (works with zero other setup):
-#   cd devenv && nix-shell
+# Manual entry (works with zero other setup), from the project root:
+#   nix-shell devenv/shell.nix
 # Leave it with `exit` or Ctrl-D, like any other shell.
 #
-# Zero-command entry: once 75-direnv.nix has been rebuilt and applied, and
-# init.sh has been run here once (see that file — it's the one-time
-# `direnv allow` this folder needs), plain `cd devenv` loads this
-# automatically, and nix-direnv reloads it by itself whenever this file or
-# ../constants.nix changes. No `nix-shell` typed ever again.
+# Zero-command entry: once ../modules/75-direnv.nix has been rebuilt and
+# applied, and ../init-devenv.sh has been run once (see that file — it's
+# the one-time `direnv allow` the project root needs), plain `cd` into the
+# project root loads this automatically — no `cd devenv`, the root .envrc
+# points here directly — and nix-direnv reloads it by itself whenever this
+# file or ../constants.nix changes. No `nix-shell` typed ever again.
 #
 # Confirmed before writing this: `nix-shell`, `shell.nix`, `pkgs.mkShell`,
 # and `vscode-with-extensions` are all classic, stable Nix mechanisms that

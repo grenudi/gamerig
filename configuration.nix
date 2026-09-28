@@ -37,6 +37,7 @@
     ./modules/00-boot-and-system.nix
     ./modules/10-nvidia-gpu.nix
     ./modules/20-desktop-session.nix
+    ./modules/21-cosmic-desktop.nix
     ./modules/30-input-devices.nix
     ./modules/40-audio.nix
     ./modules/50-gaming.nix
@@ -46,7 +47,9 @@
     ./modules/80-headless-specialisation.nix
     ./modules/82-streaming-specialisation.nix
     ./modules/85-cleanup.nix
-    ./modules/90-batch.nix
+    ./modules/90-batch-1-teamspeak-qtox.nix
+    ./modules/95-veilid.nix
+    ./modules/96-easyeffects.nix
   ];
 
   # Makes `constants` available as a module argument everywhere below —
